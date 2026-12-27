@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trust Earning — Partner &amp; Payout Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:#060911; --sidebar:#0a101e; --surface:#0c1220; --surface-2:#111a2e;
+      --border:rgba(255,255,255,0.08); --border-strong:rgba(255,255,255,0.14);
+      --text:#f1f5f9; --muted:#94a3b8; --accent:#2563eb; --accent-hover:#3b82f6; --sky:#38bdf8;
+      --green:#10b981; --teal:#14b8a6; --yellow:#f59e0b; --orange:#f97316; --red:#ef4444;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      font-family:'DM Sans',system-ui,sans-serif;
+      background-color:var(--bg);
+      background-image:radial-gradient(ellipse 75% 45% at 50% -12%, rgba(56,189,248,0.09), transparent 70%);
+      background-attachment:fixed;
+      color:var(--text); min-height:100vh; line-height:1.5;
+    }
+    h1,h2,h3,h4 { font-family:'Plus Jakarta Sans',system-ui,sans-serif; letter-spacing:-0.02em; }
+    .mono { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; }
+    button,input,select,textarea { font:inherit; color:inherit; }
+    a { color:inherit; text-decoration:none; }
+    .card-surface {
+      background-color:var(--surface);
+      border:1px solid var(--border);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);
+      transition:border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-surface:hover {
+      border-color:rgba(56,189,248,0.22);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 28px -18px rgba(56,189,248,0.24);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity:0; transform:translateY(10px); }
+      to { opacity:1; transform:translateY(0); }
+    }
+    @keyframes modalPop {
+      from { opacity:0; transform:scale(0.96) translateY(8px); }
+      to { opacity:1; transform:scale(1) translateY(0); }
+    }
+    .auth-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .auth-card { width:100%; max-width:440px; border-radius:20px; padding:34px; animation:fadeSlideUp 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+    .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--bg); border:1px solid var(--border); padding:4px; border-radius:12px; margin-bottom:20px; }
+    .auth-tab { padding:8px; border-radius:9px; border:none; background:transparent; color:var(--muted); font-size:13px; font-weight:600; cursor:pointer; }
+    .auth-tab.active { background:var(--accent); color:#fff; }
+    .brand-row { display:flex; align-items:center; gap:12px; }
+    .brand-title { font-size:18px; font-weight:800; letter-spacing:-0.02em; }
+    .muted { color:var(--muted); font-size:13px; }
+    .field { margin-bottom:16px; }
+    .field label { display:block; font-size:13px; font-weight:500; color:#cbd5e1; margin-bottom:7px; }
+    .input,.select,.textarea { width:100%; background:var(--bg); border:1px solid var(--border-strong); border-radius:12px; padding:11px 14px; font-size:14px; outline:none; transition:border-color 0.15s; }
+    .input:focus,.select:focus,.textarea:focus { border-color:var(--sky); }
+    .textarea { min-height:88px; resize:vertical; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 16px; border-radius:12px; border:1px solid transparent; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all 0.15s; }
+    .btn:disabled { opacity:0.5; cursor:not-allowed; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-primary:hover:not(:disabled) { background:var(--accent-hover); }
+    .btn-secondary { background:rgba(255,255,255,0.04); border-color:var(--border-strong); color:#e2e8f0; }
+    .btn-secondary:hover:not(:disabled) { border-color:rgba(56,189,248,0.45); color:#fff; }
+    .btn-danger { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.4); color:#fca5a5; }
+    .btn-success { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.4); color:#6ee7b7; }
+    .btn-sm { padding:6px 12px; font-size:12px; border-radius:9px; }
+    .btn-full { width:100%; }
+    .shell { display:flex; min-height:100vh; }
+    .sidebar { width:256px; background:var(--sidebar); border-right:1px solid var(--border); padding:20px 14px; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; flex-shrink:0; }
+    .nav-list { margin-top:24px; display:flex; flex-direction:column; gap:4px; flex:1; }
+    .nav-btn { width:100%; text-align:left; background:transparent; border:1px solid transparent; padding:10px 12px; border-radius:12px; font-size:14px; font-weight:500; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:space-between; transition:all 0.15s; }
+    .nav-btn:hover { background:rgba(255,255,255,0.04); color:var(--text); }
+    .nav-btn.active { background:rgba(56,189,248,0.12); color:#7dd3fc; border-color:rgba(56,189,248,0.28); font-weight:600; }
+    .main { flex:1; min-width:0; display:flex; flex-direction:column; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 28px; border-bottom:1px solid var(--border); background:rgba(6,9,17,0.88); backdrop-filter:blur(10px); position:sticky; top:0; z-index:20; }
+    .content { padding:24px 28px 48px; max-width:1240px; width:100%; margin:0 auto; }
+    .proxy-badge { display:inline-flex; align-items:center; gap:8px; padding:7px 14px; border-radius:11px; font-size:12px; font-weight:700; border:1px solid; white-space:nowrap; }
+    .proxy-own { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.45); color:#6ee7b7; }
+    .proxy-managed { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.45); color:#fca5a5; }
+    .banner-danger { background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.4); color:#fecaca; border-radius:14px; padding:14px 16px; margin-bottom:18px; font-size:13px; }
+    .banner-success { background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.4); color:#a7f3d0; border-radius:14px; padding:14px 16px; margin-bottom:18px; font-size:13px; }
+    .grid-4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:22px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-bottom:22px; }
+    .panel { border-radius:18px; padding:22px; margin-bottom:20px; animation:fadeSlideUp 0.28s cubic-bezier(0.16,1,0.3,1) both; }
+    .kpi-label { font-size:12px; color:var(--muted); font-weight:500; }
+    .kpi-value { font-size:25px; font-weight:700; margin-top:8px; letter-spacing:-0.02em; }
+    .section-title { font-size:16px; font-weight:700; margin-bottom:14px; }
+    .risk-segments { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:16px 0; }
+    .risk-seg { padding:10px; border-radius:12px; border:1px solid var(--border); background:var(--bg); font-size:12px; font-weight:600; color:var(--muted); }
+    .risk-bar { height:5px; border-radius:99px; background:rgba(255,255,255,0.08); margin-bottom:8px; }
+    .risk-seg.on-1 { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.5); color:#6ee7b7; }
+    .risk-seg.on-1 .risk-bar { background:var(--green); }
+    .risk-seg.on-2 { background:rgba(20,184,166,0.12); border-color:rgba(20,184,166,0.5); color:#5eead4; }
+    .risk-seg.on-2 .risk-bar { background:var(--teal); }
+    .risk-seg.on-3 { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.5); color:#fcd34d; }
+    .risk-seg.on-3 .risk-bar { background:var(--yellow); }
+    .risk-seg.on-4 { background:rgba(249,115,22,0.12); border-color:rgba(249,115,22,0.5); color:#fdba74; }
+    .risk-seg.on-4 .risk-bar { background:var(--orange); }
+    .risk-seg.on-5 { background:rgba(239,68,68,0.14); border-color:rgba(239,68,68,0.55); color:#fca5a5; }
+    .risk-seg.on-5 .risk-bar { background:var(--red); }
+    .risk-notice { background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:13px 15px; font-size:13px; color:#e2e8f0; }
+    .split-bar { height:12px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; display:flex; margin:14px 0; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; min-width:580px; border-collapse:collapse; font-size:13px; }
+    th,td { padding:12px 12px; border-bottom:1px solid rgba(255,255,255,0.06); text-align:left; white-space:nowrap; }
+    th { color:var(--muted); font-weight:600; font-size:12px; }
+    td.num,th.num { text-align:right; }
+    .st-active,.st-paid,.st-approved { color:#6ee7b7; font-weight:600; }
+    .st-pending { color:#fcd34d; font-weight:600; }
+    .st-suspended,.st-rejected { color:#fca5a5; font-weight:600; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.8); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
+    .modal { width:100%; max-width:480px; background:var(--surface); border:1px solid var(--border-strong); border-radius:18px; padding:26px; max-height:90vh; overflow-y:auto; animation:modalPop 0.22s cubic-bezier(0.16,1,0.3,1) both; }
+    .toast { position:fixed; right:20px; bottom:20px; z-index:60; background:var(--surface-2); border:1px solid var(--border-strong); padding:12px 16px; border-radius:12px; font-size:13px; max-width:340px; animation:modalPop 0.2s ease-out both; }
+    .link-btn { background:none; border:none; color:#38bdf8; font-size:12px; font-weight:600; cursor:pointer; padding:0; }
+    .link-btn:hover { color:#7dd3fc; text-decoration:underline; }
+    .mobile-menu-btn { display:none; }
+    .row-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .check-row { display:flex; align-items:center; gap:10px; margin:10px 0; font-size:14px; cursor:pointer; }
+    @media (max-width:960px) {
+      .grid-4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .grid-2 { grid-template-columns:1fr; }
+      .sidebar { position:fixed; left:-270px; top:0; bottom:0; z-index:40; transition:transform 0.2s ease; }
+      .sidebar.open { transform:translateX(270px); }
+      .mobile-menu-btn { display:inline-flex; }
+      .topbar { padding:12px 16px; }
+      .content { padding:16px 16px 40px; }
+    }
+    @media (max-width:560px) { .grid-4 { grid-template-columns:1fr; } .risk-segments { grid-template-columns:1fr; } }
+    @media (prefers-reduced-motion:reduce) { .auth-card,.panel,.modal,.toast { animation:none !important; } .card-surface { transition:none !important; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwn3TItEvDb1-pSM_VrCRjYEfQ_Y0TIzzzHO-fBvI9Xl81F6hwtC5bt4MuedpXOZ0TF/exec";
+
+    const BRAND_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0F172A" stroke="rgba(56,189,248,0.45)"/><path d="M9 21L14.5 11L18.5 17.5L23 11" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="11" r="2.2" fill="#10B981"/></svg>';
+    const ADMIN_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0F172A" stroke="rgba(16,185,129,0.45)"/><path d="M16 7L24 11V17C24 21.5 20.5 24.5 16 26C11.5 24.5 8 21.5 8 17V11L16 7Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"/><path d="M12.5 16.5L15 19L19.8 13.8" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    const state = {
+      token: null,
+      role: null,
+      userId: null,
+      authMode: 'login',
+      adminHashKey: parseAdminHashKey(),
+      activeTab: 'overview',
+      mobileNavOpen: false,
+      userData: null,
+      adminData: null,
+      withdrawMethod: '',
+      withdrawAmount: '',
+      withdrawAccount: '',
+    };
+
+    const RISK_INFO = {
+      1: { code: 'L1', label: 'Low', color: 'on-1' },
+      2: { code: 'L2', label: 'Guarded', color: 'on-2' },
+      3: { code: 'L3', label: 'Elevated', color: 'on-3' },
+      4: { code: 'L4', label: 'High', color: 'on-4' },
+      5: { code: 'L5', label: 'Critical', color: 'on-5' },
+    };
+
+    function parseAdminHashKey() {
+      const m = (window.location.hash || '').match(/#ak=([^&]+)/);
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+    window.addEventListener('hashchange', () => { state.adminHashKey = parseAdminHashKey(); if (!state.token) render(); });
+
+    function escHtml(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function safeUrl(raw) {
+      try { const u = new URL(String(raw || '').trim()); return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : ''; }
+      catch (e) { return ''; }
+    }
+    function fmtMoney(n, dec = 2) { return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+    function fmtNum(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById('toast-root');
+      el.innerHTML = '<div class="toast" style="border-color:' + (isErr ? 'rgba(239,68,68,0.55)' : 'rgba(16,185,129,0.55)') + '">' + escHtml(msg) + '</div>';
+      clearTimeout(window._t); window._t = setTimeout(() => { el.innerHTML = ''; }, 3600);
+    }
+
+    function renderEarningsSvg(dailyRows) {
+      const rows = (dailyRows || []).slice(0, 7).reverse();
+      if (!rows.length) return '<p class="muted">No synced days yet. Once your assigned link receives traffic, daily earnings will chart here.</p>';
+      const w = 520, h = 165, px = 24, pt = 18, pb = 28;
+      const pw = w - px * 2, ph = h - pt - pb;
+      const maxVal = Math.max(0.5, ...rows.map(r => Number(r.revenue) || 0)) * 1.15;
+      const pts = rows.map((r, i) => ({
+        x: rows.length === 1 ? w / 2 : px + (i / (rows.length - 1)) * pw,
+        y: pt + ph - ((Number(r.revenue) || 0) / maxVal) * ph,
+        date: String(r.date || '').slice(5),
+      }));
+      const line = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+      const area = line + ' L ' + pts[pts.length - 1].x.toFixed(1) + ' ' + (pt + ph) + ' L ' + pts[0].x.toFixed(1) + ' ' + (pt + ph) + ' Z';
+      return '<div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 6px 4px;"><svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:175px;display:block;">' +
+        '<defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/></linearGradient></defs>' +
+        '<path d="' + area + '" fill="url(#eg)"/><path d="' + line + '" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+        pts.map(p => '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4" fill="#10b981" stroke="#060911" stroke-width="2"/><text x="' + p.x.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="JetBrains Mono,monospace">' + escHtml(p.date) + '</text>').join('') +
+        '</svg></div>';
+    }
+
+    async function apiCall(action, payload = {}) {
+      if (!API_URL || API_URL === 'YOUR_APPS_SCRIPT_WEB_APP_URL') {
+        throw new Error('Apps Script Web App URL is not configured in index.html.');
+      }
+      if (!/\/exec(\?|$)/i.test(API_URL)) {
+        throw new Error('Invalid Web App URL in index.html. It must end with /exec (not /dev or /edit).');
+      }
+      let res;
+      try {
+        res = await fetch(API_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(Object.assign({ action, token: state.token }, payload)),
+        });
+      } catch (netErr) {
+        throw new Error('Cannot reach Apps Script API. In Apps Script click Deploy -> Manage deployments -> Edit -> New version -> Who has access: Anyone -> Deploy.');
+      }
+      const rawText = await res.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error('Apps Script returned HTML instead of JSON. Re-deploy Web App with "Execute as: Me", "Who has access: Anyone", and Version: "New version".');
+      }
+      if (data.unauthorized) { state.token = null; state.role = null; render(); }
+      if (!data.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function refreshData() {
+      if (state.role === 'user') {
+        state.userData = await apiCall('getUserDashboard');
+        const m = state.userData.settings.methods;
+        if (!state.withdrawMethod || !m[state.withdrawMethod]) {
+          state.withdrawMethod = m.bKash ? 'bKash' : m.Binance ? 'Binance' : m.Nagad ? 'Nagad' : '';
+        }
+      } else if (state.role === 'admin') {
+        state.adminData = await apiCall('getAdminDashboard');
+      }
+      render();
+    }
+
+    function setAuthError(msg) {
+      const box = document.getElementById('auth-err');
+      if (box) { box.textContent = msg || ''; box.style.display = msg ? 'block' : 'none'; }
+    }
+    function setAuthSuccess(msg) {
+      const box = document.getElementById('auth-ok');
+      if (box) { box.textContent = msg || ''; box.style.display = msg ? 'block' : 'none'; }
+    }
+
+    function renderAuth() {
+      const isAdmin = Boolean(state.adminHashKey);
+      const errHtml = '<div id="auth-err" class="banner-danger" style="display:none;margin-bottom:14px;"></div><div id="auth-ok" class="banner-success" style="display:none;margin-bottom:14px;"></div>';
+      if (isAdmin) {
+        return '<div class="auth-wrap"><div class="auth-card card-surface">' +
+          '<div class="brand-row" style="margin-bottom:22px;">' + ADMIN_SVG +
+          '<div><div class="brand-title">Trust Earning · Admin Lock</div>' +
+          '<p class="muted" style="margin-top:2px;">Secret access key verified. Enter your Admin Password.</p></div></div>' + errHtml +
+          '<form id="admin-login-form"><div class="field"><label for="admin-pass">Admin Password</label><input id="admin-pass" type="password" class="input" required /></div>' +
+          '<button class="btn btn-primary btn-full" type="submit">Unlock Admin Panel</button></form></div></div>';
+      }
+      if (state.authMode === 'forgot') {
+        return '<div class="auth-wrap"><div class="auth-card card-surface">' +
+          '<div class="brand-row" style="margin-bottom:22px;">' + BRAND_SVG +
+          '<div><div class="brand-title">Reset Partner Password</div>' +
+          '<p class="muted" style="margin-top:2px;">Request a password reset. Admin will set your new password.</p></div></div>' + errHtml +
+          '<form id="forgot-pass-form"><div class="field"><label for="fp-uid">Your Partner User ID</label><input id="fp-uid" class="input" required placeholder="Enter your registered User ID" /></div>' +
+          '<div class="field"><label for="fp-note">Contact / Verification Note (Optional)</label><textarea id="fp-note" class="textarea" placeholder="Your Telegram username or bKash last 4 digits so Admin can send your new password..."></textarea></div>' +
+          '<button class="btn btn-primary btn-full" type="submit">Send Reset Request</button>' +
+          '<div style="text-align:center;margin-top:14px;"><button type="button" class="link-btn" data-auth-mode="login">← Back to Sign In</button></div></form></div></div>';
+      }
+      return '<div class="auth-wrap"><div class="auth-card card-surface">' +
+        '<div class="brand-row" style="margin-bottom:22px;">' + BRAND_SVG +
+        '<div><div class="brand-title">Trust Earning</div>' +
+        '<p class="muted" style="margin-top:2px;">Partner performance, campaign links &amp; payouts.</p></div></div>' + errHtml +
+        '<div class="auth-tabs"><button type="button" class="auth-tab ' + (state.authMode === 'login' ? 'active' : '') + '" data-auth-mode="login">Sign In</button><button type="button" class="auth-tab ' + (state.authMode === 'register' ? 'active' : '') + '" data-auth-mode="register">Create Account</button></div>' +
+        (state.authMode === 'login'
+          ? '<form id="user-login-form"><div class="field"><label for="uid">Partner User ID</label><input id="uid" class="input" required autocomplete="username" /></div><div class="field"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;"><label for="upass" style="margin:0;">Password</label><button type="button" class="link-btn" data-auth-mode="forgot">Forgot Password?</button></div><input id="upass" type="password" class="input" required autocomplete="current-password" /></div><button class="btn btn-primary btn-full" type="submit">Sign In to Dashboard</button></form>'
+          : '<form id="user-register-form"><div class="field"><label for="reg-name">Full Name</label><input id="reg-name" class="input" required /></div><div class="field"><label for="reg-uid">Choose User ID</label><input id="reg-uid" class="input" required minlength="3" /></div><div class="field"><label for="reg-pass">Password (6+ characters)</label><input id="reg-pass" type="password" class="input" required minlength="6" /></div><button class="btn btn-primary btn-full" type="submit">Create Partner Account</button></form>'
+        ) + '</div></div>';
+    }
+
+    function renderPartnerShell() {
+      const d = state.userData;
+      if (!d) return '<div class="auth-wrap"><p class="muted">Loading Trust Earning dashboard...</p></div>';
+      const p = d.profile;
+      const tabs = [['overview','Overview'],['links','My Links'],['daily','Daily Stats'],['countries','Countries'],['withdraw','Withdraw'],['history','History'],['support','Support']];
+      const badge = p.own_proxy ? '<div class="proxy-badge proxy-own">Own Proxy · ON</div>' : '<div class="proxy-badge proxy-managed">Managed Proxy · OFF</div>';
+      return '<div class="shell"><aside class="sidebar ' + (state.mobileNavOpen ? 'open' : '') + '">' +
+        '<div class="brand-row">' + BRAND_SVG + '<div><div class="brand-title" style="font-size:15px;">Trust Earning</div><div class="muted" style="font-size:12px;">' + escHtml(p.name) + ' · <span class="mono">' + escHtml(p.user_id) + '</span></div></div></div>' +
+        '<nav class="nav-list">' + tabs.map(([id, lbl]) => '<button class="nav-btn ' + (state.activeTab === id ? 'active' : '') + '" data-tab="' + id + '"><span>' + lbl + '</span></button>').join('') + '</nav>' +
+        '<button class="btn btn-secondary btn-full" id="logout-btn">Sign Out</button></aside>' +
+        '<div class="main"><header class="topbar"><div style="display:flex;align-items:center;gap:12px;">' +
+        '<button class="btn btn-secondary btn-sm mobile-menu-btn" id="menu-toggle">Menu</button><h2 style="font-size:17px;">' + escHtml(tabs.find(t => t[0] === state.activeTab)[1]) + '</h2></div>' +
+        '<div style="display:flex;align-items:center;gap:10px;">' + badge + '<button class="btn btn-secondary btn-sm" id="refresh-btn">Refresh</button></div></header>' +
+        '<main class="content">' +
+        (p.account_status === 'suspended' ? '<div class="banner-danger"><strong>Account Suspended</strong> — Withdrawals are blocked. ' + escHtml(p.suspend_reason || 'Contact support.') + '</div>' : '') +
+        renderPartnerTab(d) + '</main></div></div>';
+    }
+
+    function renderPartnerTab(d) {
+      const p = d.profile, s = d.summary;
+      const linkReqs = d.link_requests || [];
+      if (state.activeTab === 'overview') {
+        const cleanLink = safeUrl(p.short_link);
+        const risk = !p.own_proxy ? '<div class="panel card-surface"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><h3 class="section-title" style="margin:0;">Managed Proxy · 5-Layer IP Risk Meter</h3><span class="mono" style="font-size:13px;font-weight:700;">' + RISK_INFO[p.risk_level].code + ' · ' + RISK_INFO[p.risk_level].label + '</span></div>' +
+          '<div class="risk-segments">' + [1,2,3,4,5].map(n => '<div class="risk-seg ' + (n <= p.risk_level ? RISK_INFO[n].color : '') + '"><div class="risk-bar"></div><div>' + RISK_INFO[n].code + ' · ' + RISK_INFO[n].label + '</div></div>').join('') + '</div>' +
+          '<div class="risk-notice"><strong>Admin Notice:</strong> ' + escHtml(p.risk_notice || 'No active alert.') + '</div></div>' : '';
+        return '<div class="grid-4">' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Available Balance</div><div class="kpi-value mono" style="color:#6ee7b7;">' + fmtMoney(s.available_balance) + '</div><div class="muted mono" style="margin-top:4px;">Pending: ' + fmtMoney(s.pending_withdrawals) + '</div></div>' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Total Earned</div><div class="kpi-value mono">' + fmtMoney(s.total_earned) + '</div><div class="muted mono" style="margin-top:4px;">Paid: ' + fmtMoney(s.paid_withdrawals) + '</div></div>' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Total Impressions</div><div class="kpi-value mono">' + fmtNum(s.total_impressions) + '</div><div class="muted mono" style="margin-top:4px;">' + fmtNum(s.total_clicks) + ' clicks</div></div>' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Effective CPM</div><div class="kpi-value mono" style="color:#7dd3fc;">' + fmtMoney(s.avg_cpm) + '</div><div class="muted" style="margin-top:4px;">Matched to net earnings</div></div></div>' + risk +
+          '<div class="grid-2"><div class="panel card-surface" style="margin:0;"><h3 class="section-title">Earnings Performance Curve</h3>' + renderEarningsSvg(d.daily_stats) + '</div>' +
+          '<div class="panel card-surface" style="margin:0;"><h3 class="section-title">Active Campaign Link</h3>' +
+          (p.link_status === 'active' && cleanLink
+            ? '<p class="muted" style="margin-bottom:12px;">Your dedicated campaign link is active and synced automatically.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><input class="input mono" readonly value="' + escHtml(cleanLink) + '" style="flex:1;min-width:200px;" /><button class="btn btn-primary copy-link-btn" data-link="' + escHtml(cleanLink) + '">Copy Link</button></div><button class="btn btn-secondary btn-sm" data-tab="links">Request Another / New Link</button>'
+            : '<p class="muted" style="margin-bottom:14px;">' + (p.link_status === 'pending' ? 'Your link request is pending admin approval.' : 'Request a campaign link from the administrator to begin earning.') + '</p><button class="btn btn-primary" data-tab="links">Open Link Request Panel</button>'
+          ) + '</div></div>';
+      }
+      if (state.activeTab === 'links') {
+        const approved = linkReqs.filter(r => r.status === 'approved' && safeUrl(r.assigned_link));
+        return '<div class="grid-2"><div class="panel card-surface" style="margin:0;"><h3 class="section-title">Request a Campaign Link</h3>' +
+          '<p class="muted" style="margin-bottom:14px;">Submit a link request anytime. Admin will review and assign your dedicated tracking link.</p>' +
+          '<form id="link-request-form"><div class="field"><label for="lr-label">Campaign / Link Name</label><input id="lr-label" class="input" required placeholder="e.g. Primary Link or Tier-1 Campaign" /></div>' +
+          '<div class="field"><label for="lr-note">Note for Admin (Optional)</label><textarea id="lr-note" class="textarea" placeholder="Traffic source, target country, or link preference..."></textarea></div>' +
+          '<button class="btn btn-primary btn-full" type="submit">Submit Link Request</button></form></div>' +
+          '<div class="panel card-surface" style="margin:0;"><h3 class="section-title">My Assigned Active Links</h3>' +
+          (approved.length
+            ? approved.map(r => { const u = safeUrl(r.assigned_link); return '<div class="risk-notice" style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;"><strong>' + escHtml(r.label) + '</strong><span class="mono muted">' + escHtml(r.updated_at.slice(0,10)) + '</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input class="input mono" readonly value="' + escHtml(u) + '" style="flex:1;min-width:180px;padding:7px 10px;font-size:12px;" /><button class="btn btn-primary btn-sm copy-link-btn" data-link="' + escHtml(u) + '">Copy</button></div>' + (r.admin_note ? '<div class="muted" style="margin-top:6px;font-size:12px;">Note: ' + escHtml(r.admin_note) + '</div>' : '') + '</div>'; }).join('')
+            : '<p class="muted">No links assigned yet. Submit a request on the left.</p>'
+          ) + '</div></div>' +
+          '<div class="panel card-surface"><h3 class="section-title">Link Request History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Label</th><th>Status</th><th>Assigned Link</th><th>Admin Note</th></tr></thead><tbody>' +
+          (linkReqs.length ? linkReqs.map(r => '<tr><td class="mono">' + escHtml(r.requested_at.slice(0,10)) + '</td><td>' + escHtml(r.label) + '</td><td class="st-' + escHtml(r.status) + '">' + escHtml(r.status.toUpperCase()) + '</td><td class="mono">' + escHtml(r.assigned_link || '—') + '</td><td>' + escHtml(r.admin_note || '—') + '</td></tr>').join('') : '<tr><td colspan="5" class="muted">No link requests submitted yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      if (state.activeTab === 'daily') {
+        return '<div class="panel card-surface"><h3 class="section-title">Daily Statistics</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th class="num">Impressions</th><th class="num">Clicks</th><th class="num">CPM</th><th class="num">Revenue</th></tr></thead><tbody>' +
+          (d.daily_stats.length ? d.daily_stats.map(r => '<tr><td class="mono">' + escHtml(r.date) + '</td><td class="num mono">' + fmtNum(r.impressions) + '</td><td class="num mono">' + fmtNum(r.clicks) + '</td><td class="num mono" style="color:#7dd3fc;">' + fmtMoney(r.cpm) + '</td><td class="num mono" style="color:#6ee7b7;font-weight:600;">' + fmtMoney(r.revenue) + '</td></tr>').join('') : '<tr><td colspan="5" class="muted">No daily statistics synced yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      if (state.activeTab === 'countries') {
+        return '<div class="panel card-surface"><h3 class="section-title">Country Breakdown</h3><div class="table-wrap"><table><thead><tr><th>Country</th><th class="num">Impressions</th><th class="num">Clicks</th><th class="num">Leads</th><th class="num">CPM</th><th class="num">Revenue</th></tr></thead><tbody>' +
+          (d.country_stats.length ? d.country_stats.map(r => '<tr><td>' + escHtml(r.country_name) + ' <span class="muted mono">(' + escHtml(r.country_code) + ')</span></td><td class="num mono">' + fmtNum(r.impressions) + '</td><td class="num mono">' + fmtNum(r.clicks) + '</td><td class="num mono" style="color:#7dd3fc;">' + fmtNum(r.leads) + '</td><td class="num mono">' + fmtMoney(r.cpm) + '</td><td class="num mono" style="color:#6ee7b7;font-weight:600;">' + fmtMoney(r.revenue) + '</td></tr>').join('') : '<tr><td colspan="6" class="muted">No country statistics synced yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      if (state.activeTab === 'withdraw') {
+        const cfg = d.settings;
+        const methods = ['bKash','Binance','Nagad'].filter(m => cfg.methods[m]);
+        const amt = Math.max(0, Number(state.withdrawAmount) || 0);
+        const fee = cfg.withdraw_fee_enabled && amt > 0 ? Math.min(amt, cfg.withdraw_fee_type === 'percent' ? amt * (cfg.withdraw_fee_value / 100) : cfg.withdraw_fee_value) : 0;
+        const net = Math.max(0, amt - fee);
+        return '<div class="grid-2"><div class="panel card-surface" style="margin:0;"><h3 class="section-title">Request Withdrawal</h3>' +
+          '<p class="muted" style="margin-bottom:14px;">Available: <strong class="mono" style="color:#6ee7b7;">' + fmtMoney(s.available_balance) + '</strong> · Min: <strong class="mono">' + fmtMoney(cfg.min_withdraw_usd) + '</strong></p>' +
+          (methods.length ? '<form id="withdraw-form"><div class="field"><label>Method</label><select id="wd-method" class="select">' + methods.map(m => '<option value="' + m + '" ' + (state.withdrawMethod === m ? 'selected' : '') + '>' + m + '</option>').join('') + '</select></div>' +
+          '<div class="field"><label>' + (state.withdrawMethod === 'Binance' ? 'Binance Pay ID / UID' : state.withdrawMethod + ' Number') + '</label><input id="wd-account" class="input" required value="' + escHtml(state.withdrawAccount) + '" /></div>' +
+          '<div class="field"><label>Amount (USD)</label><input id="wd-amount" type="number" step="0.01" min="' + cfg.min_withdraw_usd + '" class="input mono" required value="' + escHtml(state.withdrawAmount) + '" /></div>' +
+          (cfg.withdraw_fee_enabled ? '<div class="risk-notice" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;"><span>Amount</span><span class="mono">' + fmtMoney(amt) + '</span></div><div style="display:flex;justify-content:space-between;color:#fca5a5;"><span>Fee</span><span class="mono">-' + fmtMoney(fee) + '</span></div><div style="display:flex;justify-content:space-between;font-weight:700;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);"><span>Net Payout</span><span class="mono" style="color:#6ee7b7;">' + fmtMoney(net) + '</span></div></div>' : '') +
+          '<button class="btn btn-primary btn-full" type="submit" ' + (p.account_status === 'suspended' ? 'disabled' : '') + '>Submit Withdrawal</button></form>' : '<p class="muted">Withdrawals disabled.</p>') +
+          '</div><div class="panel card-surface" style="margin:0;"><h3 class="section-title">Payout Summary</h3><div style="display:flex;flex-direction:column;gap:12px;"><div style="display:flex;justify-content:space-between;"><span class="muted">Total Earned</span><span class="mono">' + fmtMoney(s.total_earned) + '</span></div><div style="display:flex;justify-content:space-between;"><span class="muted">Pending</span><span class="mono st-pending">' + fmtMoney(s.pending_withdrawals) + '</span></div><div style="display:flex;justify-content:space-between;"><span class="muted">Paid</span><span class="mono st-paid">' + fmtMoney(s.paid_withdrawals) + '</span></div></div></div></div>';
+      }
+      if (state.activeTab === 'history') {
+        return '<div class="panel card-surface"><h3 class="section-title">Withdrawal History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Method</th><th>Account</th><th class="num">Amount</th><th class="num">Net</th><th>Status</th><th>Note</th></tr></thead><tbody>' +
+          (d.withdrawals.length ? d.withdrawals.map(w => '<tr><td class="mono">' + escHtml(w.requested_at.slice(0,10)) + '</td><td>' + escHtml(w.method) + '</td><td class="mono">' + escHtml(w.account_detail) + '</td><td class="num mono">' + fmtMoney(w.amount_usd) + '</td><td class="num mono" style="color:#6ee7b7;">' + fmtMoney(w.net_payout_usd) + '</td><td class="st-' + escHtml(w.status) + '">' + escHtml(w.status.toUpperCase()) + (w.status === 'rejected' ? (w.refunded ? ' · Refunded' : ' · Not Refunded') : '') + '</td><td>' + escHtml(w.reject_note || '—') + '</td></tr>').join('') : '<tr><td colspan="7" class="muted">No withdrawals yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      const tg = (d.settings.telegram_username || '').replace(/[^a-zA-Z0-9_]/g, '');
+      return '<div class="grid-2"><div class="panel card-surface" style="margin:0;"><h3 class="section-title">Contact Support</h3>' +
+        (tg ? '<a class="btn btn-primary btn-full" href="https://t.me/' + escHtml(tg) + '" target="_blank" rel="noopener noreferrer" style="margin-bottom:18px;background:#229ED9;">Telegram Support (@' + escHtml(tg) + ')</a>' : '') +
+        '<form id="support-form"><div class="field"><label>Subject</label><input id="tk-subject" class="input" required /></div><div class="field"><label>Message</label><textarea id="tk-msg" class="textarea" required></textarea></div><button class="btn btn-primary btn-full" type="submit">Send Message</button></form></div>' +
+        '<div class="panel card-surface" style="margin:0;"><h3 class="section-title">In-Panel Inbox</h3>' +
+        (d.tickets.length ? d.tickets.map(t => '<div class="risk-notice" style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><strong>' + (t.sender_role === 'admin' ? 'Admin' : 'You') + ' · ' + escHtml(t.subject) + '</strong><span class="muted mono">' + escHtml(t.created_at.slice(0,10)) + '</span></div><div>' + escHtml(t.message) + '</div></div>').join('') : '<p class="muted">No messages yet.</p>') + '</div></div>';
+    }
+
+    function renderAdminShell() {
+      const a = state.adminData;
+      if (!a) return '<div class="auth-wrap"><p class="muted">Loading Trust Earning Admin...</p></div>';
+      const pendingLinks = (a.link_requests || []).filter(r => r.status === 'pending').length;
+      const pendingResets = (a.password_resets || []).filter(r => r.status === 'pending').length;
+      const pendingWd = (a.withdrawals || []).filter(w => w.status === 'pending').length;
+      const tabs = [['overview','Admin Overview',0],['links','Link Requests',pendingLinks],['users','Users & Proxy',pendingResets],['withdrawals','Withdrawals',pendingWd],['support','Support Inbox',0],['proxy','Proxy Usage',0],['settings','Settings',0]];
+      return '<div class="shell"><aside class="sidebar ' + (state.mobileNavOpen ? 'open' : '') + '"><div class="brand-row">' + ADMIN_SVG + '<div><div class="brand-title" style="font-size:15px;">Trust Earning</div><div style="font-size:12px;color:#34d399;">Admin Control</div></div></div>' +
+        '<nav class="nav-list">' + tabs.map(([id, lbl, cnt]) => '<button class="nav-btn ' + (state.activeTab === id ? 'active' : '') + '" data-tab="' + id + '"><span>' + lbl + '</span>' + (cnt > 0 ? '<span class="mono" style="font-size:12px;color:#fcd34d;">' + cnt + '</span>' : '') + '</button>').join('') + '</nav>' +
+        '<button class="btn btn-secondary btn-full" id="logout-btn">Sign Out</button></aside>' +
+        '<div class="main"><header class="topbar"><div style="display:flex;align-items:center;gap:12px;"><button class="btn btn-secondary btn-sm mobile-menu-btn" id="menu-toggle">Menu</button><h2 style="font-size:17px;">' + escHtml(tabs.find(t => t[0] === state.activeTab)[1]) + '</h2></div>' +
+        '<div style="display:flex;gap:8px;"><button class="btn btn-primary btn-sm" id="sync-now-btn">Sync Revenue Now</button><button class="btn btn-secondary btn-sm" id="refresh-btn">Refresh</button></div></header>' +
+        '<main class="content">' + renderAdminTab(a) + '</main></div></div>';
+    }
+
+    function renderAdminTab(a) {
+      const linkReqs = a.link_requests || [];
+      const pendingResets = (a.password_resets || []).filter(r => r.status === 'pending');
+      if (state.activeTab === 'overview') {
+        const t = a.totals;
+        const raw = Number(t.raw_revenue) || 1;
+        const pPct = Math.round(((Number(t.platform_cut) || 0) / raw) * 100);
+        const iPct = Math.round(((Number(t.ip_cost_cut) || 0) / raw) * 100);
+        const uPct = Math.max(0, 100 - pPct - iPct);
+        return '<div class="grid-4">' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Raw Revenue (Admin)</div><div class="kpi-value mono">' + fmtMoney(t.raw_revenue) + '</div></div>' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Admin Net Profit</div><div class="kpi-value mono" style="color:#6ee7b7;">' + fmtMoney(t.admin_net_profit) + '</div></div>' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Partner Earned</div><div class="kpi-value mono" style="color:#7dd3fc;">' + fmtMoney(t.partner_earned) + '</div></div>' +
+          '<div class="panel card-surface" style="margin:0;"><div class="kpi-label">Total Partners</div><div class="kpi-value mono">' + a.users.length + '</div></div></div>' +
+          '<div class="panel card-surface"><h3 class="section-title">Option A Revenue Split (Private)</h3>' +
+          '<div class="split-bar"><div style="width:' + pPct + '%;background:#38bdf8;"></div><div style="width:' + iPct + '%;background:#f59e0b;"></div><div style="width:' + uPct + '%;background:#10b981;"></div></div>' +
+          '<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;"><span class="mono" style="color:#7dd3fc;">Platform Cut: ' + fmtMoney(t.platform_cut) + ' (' + pPct + '%)</span><span class="mono" style="color:#fcd34d;">Managed IP Cut: ' + fmtMoney(t.ip_cost_cut) + ' (' + iPct + '%)</span><span class="mono" style="color:#6ee7b7;">Partner Payout: ' + fmtMoney(t.partner_earned) + ' (' + uPct + '%)</span></div></div>';
+      }
+      if (state.activeTab === 'links') {
+        return '<div class="panel card-surface"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><h3 class="section-title" style="margin:0;">Link Requests &amp; Direct Assignment</h3><button class="btn btn-primary btn-sm" id="open-direct-link">+ Assign Link to Partner</button></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Partner</th><th>Label &amp; Note</th><th>Status</th><th>Assigned Link</th><th>Action</th></tr></thead><tbody>' +
+          (linkReqs.length ? linkReqs.map(r => '<tr><td class="mono">' + escHtml(r.requested_at.slice(0,10)) + '</td><td class="mono">' + escHtml(r.user_id) + '</td><td><strong>' + escHtml(r.label) + '</strong><div class="muted" style="font-size:12px;">' + escHtml(r.user_note || '—') + '</div></td><td class="st-' + escHtml(r.status) + '">' + escHtml(r.status.toUpperCase()) + '</td><td class="mono">' + escHtml(r.assigned_link || '—') + '</td><td><div class="row-actions"><button class="btn btn-success btn-sm assign-req-btn" data-rid="' + escHtml(r.request_id) + '" data-uid="' + escHtml(r.user_id) + '" data-lbl="' + escHtml(r.label) + '" data-pid="' + escHtml(r.placement_id) + '" data-lnk="' + escHtml(r.assigned_link) + '">' + (r.status === 'pending' ? 'Assign Link' : 'Change Link') + '</button>' + (r.status === 'pending' ? '<button class="btn btn-danger btn-sm reject-req-btn" data-rid="' + escHtml(r.request_id) + '">Reject</button>' : '') + '</div></td></tr>').join('') : '<tr><td colspan="6" class="muted">No link requests yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      if (state.activeTab === 'users') {
+        const resetsHtml = pendingResets.length
+          ? '<div class="panel card-surface" style="border-color:rgba(245,158,11,0.4);"><h3 class="section-title" style="color:#fcd34d;">Pending Password Reset Requests (' + pendingResets.length + ')</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Partner ID</th><th>Contact / Verification Note</th><th>Action</th></tr></thead><tbody>' +
+            pendingResets.map(r => '<tr><td class="mono">' + escHtml(r.requested_at.slice(0,10)) + '</td><td class="mono"><strong>' + escHtml(r.user_id) + '</strong></td><td>' + escHtml(r.contact_note || '—') + '</td><td><div class="row-actions"><button class="btn btn-success btn-sm reset-pw-btn" data-uid="' + escHtml(r.user_id) + '" data-rid="' + escHtml(r.reset_id) + '">Set New Password</button><button class="btn btn-danger btn-sm dismiss-reset-btn" data-rid="' + escHtml(r.reset_id) + '">Dismiss</button></div></td></tr>').join('') +
+            '</tbody></table></div></div>'
+          : '';
+        return resetsHtml + '<div class="panel card-surface"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><h3 class="section-title" style="margin:0;">Partners &amp; Proxy Controls</h3><button class="btn btn-primary btn-sm" id="open-create-user">+ Add Partner</button></div><div class="table-wrap"><table><thead><tr><th>User</th><th>Status</th><th>Proxy</th><th>Risk</th><th>Link</th><th class="num">Balance</th><th>Action</th></tr></thead><tbody>' +
+          (a.users.length ? a.users.map(u => '<tr><td><strong>' + escHtml(u.name) + '</strong><div class="muted mono">' + escHtml(u.user_id) + '</div></td><td class="st-' + escHtml(u.account_status) + '">' + escHtml(u.account_status.toUpperCase()) + '</td><td>' + (u.own_proxy ? '<span class="st-active">Own Proxy · ON</span>' : '<span class="st-suspended">Managed · OFF</span>') + '</td><td class="mono">' + (u.own_proxy ? '—' : RISK_INFO[u.risk_level].code) + '</td><td class="mono">' + escHtml(u.link_status) + '</td><td class="num mono" style="color:#6ee7b7;">' + fmtMoney(u.available_balance) + '</td><td><div class="row-actions"><button class="btn btn-secondary btn-sm edit-user-btn" data-uid="' + escHtml(u.user_id) + '">Edit</button><button class="btn btn-secondary btn-sm reset-pw-btn" data-uid="' + escHtml(u.user_id) + '" data-rid="">Reset Pass</button></div></td></tr>').join('') : '<tr><td colspan="7" class="muted">No partner accounts yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      if (state.activeTab === 'withdrawals') {
+        return '<div class="panel card-surface"><h3 class="section-title">Withdrawals Queue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>User</th><th>Method</th><th class="num">Amount / Net</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          (a.withdrawals.length ? a.withdrawals.map(w => '<tr><td class="mono">' + escHtml(w.withdraw_id) + '</td><td class="mono">' + escHtml(w.user_id) + '</td><td>' + escHtml(w.method) + ' · ' + escHtml(w.account_detail) + '</td><td class="num mono">' + fmtMoney(w.amount_usd) + ' / <span style="color:#6ee7b7;">' + fmtMoney(w.net_payout_usd) + '</span></td><td class="st-' + escHtml(w.status) + '">' + escHtml(w.status.toUpperCase()) + '</td><td>' +
+          (w.status === 'pending' ? '<div class="row-actions"><button class="btn btn-success btn-sm pay-wd-btn" data-wid="' + escHtml(w.withdraw_id) + '">Paid</button><button class="btn btn-danger btn-sm reject-wd-btn" data-wid="' + escHtml(w.withdraw_id) + '">Reject</button></div>' : escHtml(w.reject_note || 'Done')) + '</td></tr>').join('') : '<tr><td colspan="6" class="muted">No withdrawals yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      if (state.activeTab === 'support') {
+        return '<div class="panel card-surface"><h3 class="section-title">Support Tickets</h3>' +
+          (a.tickets.length ? a.tickets.map(t => '<div class="risk-notice" style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><strong>' + escHtml(t.user_id) + ' · ' + escHtml(t.subject) + '</strong>' + (t.sender_role === 'user' ? '<button class="btn btn-primary btn-sm reply-ticket-btn" data-tid="' + escHtml(t.ticket_id) + '" data-uid="' + escHtml(t.user_id) + '" data-sub="' + escHtml(t.subject) + '">Reply</button>' : '') + '</div><div>' + escHtml(t.message) + '</div></div>').join('') : '<p class="muted">No tickets.</p>') + '</div>';
+      }
+      if (state.activeTab === 'proxy') {
+        return '<div class="panel card-surface"><h3 class="section-title">Proxy Usage</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>User</th><th>Provider</th><th>Subuser</th><th class="num">Used MB</th><th class="num">Used GB</th></tr></thead><tbody>' +
+          (a.proxy_usage.length ? a.proxy_usage.map(r => '<tr><td class="mono">' + escHtml(String(r.date).slice(0,10)) + '</td><td class="mono">' + escHtml(r.user_id) + '</td><td>' + escHtml(r.proxy_provider) + '</td><td class="mono">' + escHtml(r.proxy_subuser_id) + '</td><td class="num mono">' + fmtNum(r.used_mb) + '</td><td class="num mono" style="color:#7dd3fc;">' + Number(r.used_gb || 0).toFixed(2) + '</td></tr>').join('') : '<tr><td colspan="6" class="muted">No proxy usage rows yet.</td></tr>') +
+          '</tbody></table></div></div>';
+      }
+      const c = a.config;
+      return '<form id="admin-config-form" class="panel card-surface"><h3 class="section-title">Platform Settings</h3><div class="grid-2">' +
+        '<div class="field"><label>Default Commission (%)</label><input id="cfg-comm" type="number" class="input mono" value="' + c.default_commission_pct + '" /></div>' +
+        '<div class="field"><label>Managed Proxy Deduction (%)</label><input id="cfg-ip" type="number" class="input mono" value="' + c.managed_proxy_deduction_pct + '" /></div>' +
+        '<div class="field"><label>Min Withdraw ($)</label><input id="cfg-min" type="number" step="0.5" class="input mono" value="' + c.min_withdraw_usd + '" /></div>' +
+        '<div class="field"><label>Telegram Username</label><input id="cfg-tg" class="input" value="' + escHtml(c.telegram_username) + '" /></div></div>' +
+        '<label class="check-row"><input type="checkbox" id="cfg-bkash" ' + (c.methods.bKash ? 'checked' : '') + ' /> bKash</label>' +
+        '<label class="check-row"><input type="checkbox" id="cfg-binance" ' + (c.methods.Binance ? 'checked' : '') + ' /> Binance</label>' +
+        '<label class="check-row"><input type="checkbox" id="cfg-nagad" ' + (c.methods.Nagad ? 'checked' : '') + ' /> Nagad</label>' +
+        '<label class="check-row"><input type="checkbox" id="cfg-fee-on" ' + (c.withdraw_fee_enabled ? 'checked' : '') + ' /> Enable Withdraw Fee</label>' +
+        '<div class="grid-2"><div class="field"><label>Fee Type</label><select id="cfg-fee-type" class="select"><option value="percent" ' + (c.withdraw_fee_type === 'percent' ? 'selected' : '') + '>Percent (%)</option><option value="fixed" ' + (c.withdraw_fee_type === 'fixed' ? 'selected' : '') + '>Fixed ($)</option></select></div>' +
+        '<div class="field"><label>Fee Value</label><input id="cfg-fee-val" type="number" step="0.01" class="input mono" value="' + c.withdraw_fee_value + '" /></div></div>' +
+        '<button class="btn btn-primary" type="submit">Save Settings</button></form>' +
+        '<form id="admin-creds-form" class="panel card-surface" style="border-color:rgba(56,189,248,0.3);"><h3 class="section-title">Admin Double-Lock Security (Change URL Key &amp; Password)</h3>' +
+        '<p class="muted" style="margin-bottom:14px;">Only you can update your Admin URL Key and Password here. Public visitors cannot reset Admin access.</p>' +
+        '<div class="grid-2"><div class="field"><label>Current Admin Password</label><input id="adm-curr-pw" type="password" class="input" required placeholder="Verify current password" /></div>' +
+        '<div class="field"><label>New Secret URL Key (#ak=...)</label><input id="adm-new-key" class="input mono" required minlength="4" value="' + escHtml(state.adminHashKey || '') + '" placeholder="e.g. my-secret-panel" /></div></div>' +
+        '<div class="field"><label>New Admin Password (6+ characters)</label><input id="adm-new-pw" type="password" class="input" required minlength="6" placeholder="Enter new strong password" /></div>' +
+        '<button class="btn btn-success" type="submit">Update Admin URL Key &amp; Password</button></form>';
+    }
+
+    function openModal(html) {
+      document.getElementById('modal-root').innerHTML = '<div class="modal-backdrop" id="modal-bg"><div class="modal">' + html + '</div></div>';
+      document.getElementById('modal-bg').addEventListener('click', e => { if (e.target.id === 'modal-bg') closeModal(); });
+    }
+    function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+    function render() {
+      const root = document.getElementById('app');
+      root.innerHTML = !state.token ? renderAuth() : state.role === 'admin' ? renderAdminShell() : renderPartnerShell();
+      bindEvents();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-auth-mode]').forEach(b => b.addEventListener('click', () => { state.authMode = b.dataset.authMode; render(); }));
+      const uf = document.getElementById('user-login-form');
+      if (uf) uf.addEventListener('submit', async e => {
+        e.preventDefault();
+        setAuthError('');
+        try { const r = await apiCall('userLogin', { user_id: document.getElementById('uid').value, password: document.getElementById('upass').value }); state.token = r.token; state.role = 'user'; state.userId = r.user_id; state.activeTab = 'overview'; await refreshData(); }
+        catch (err) { setAuthError(err.message); showToast(err.message, true); }
+      });
+      const rfForm = document.getElementById('user-register-form');
+      if (rfForm) rfForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        setAuthError('');
+        setAuthSuccess('');
+        try { const r = await apiCall('registerUser', { name: document.getElementById('reg-name').value, user_id: document.getElementById('reg-uid').value, password: document.getElementById('reg-pass').value }); state.token = r.token; state.role = 'user'; state.userId = r.user_id; state.activeTab = 'links'; showToast('Account created'); await refreshData(); }
+        catch (err) { setAuthError(err.message); showToast(err.message, true); }
+      });
+      const fpForm = document.getElementById('forgot-pass-form');
+      if (fpForm) fpForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        setAuthError('');
+        setAuthSuccess('');
+        try {
+          const r = await apiCall('requestPasswordReset', { user_id: document.getElementById('fp-uid').value, contact_note: document.getElementById('fp-note').value });
+          setAuthSuccess(r.message || 'Password reset request sent to Admin.');
+          showToast('Reset request sent');
+          fpForm.reset();
+        } catch (err) { setAuthError(err.message); showToast(err.message, true); }
+      });
+      const af = document.getElementById('admin-login-form');
+      if (af) af.addEventListener('submit', async e => {
+        e.preventDefault();
+        setAuthError('');
+        setAuthSuccess('');
+        try { const r = await apiCall('adminLogin', { admin_key: state.adminHashKey, admin_password: document.getElementById('admin-pass').value }); state.token = r.token; state.role = 'admin'; state.activeTab = 'overview'; await refreshData(); }
+        catch (err) { setAuthError(err.message); showToast(err.message, true); }
+      });
+      document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { state.activeTab = b.dataset.tab; state.mobileNavOpen = false; render(); }));
+      const mt = document.getElementById('menu-toggle'); if (mt) mt.addEventListener('click', () => { state.mobileNavOpen = !state.mobileNavOpen; render(); });
+      const rf = document.getElementById('refresh-btn'); if (rf) rf.addEventListener('click', () => refreshData().then(() => showToast('Refreshed')).catch(e => showToast(e.message, true)));
+      const lo = document.getElementById('logout-btn'); if (lo) lo.addEventListener('click', async () => { try { await apiCall('logout'); } catch (e) {} state.token = null; state.role = null; render(); });
+      document.querySelectorAll('.copy-link-btn').forEach(b => b.addEventListener('click', () => navigator.clipboard.writeText(b.dataset.link).then(() => showToast('Link copied'))));
+      const lrf = document.getElementById('link-request-form');
+      if (lrf) lrf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('requestLink', { label: document.getElementById('lr-label').value, user_note: document.getElementById('lr-note').value }); showToast('Link request submitted'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      const wm = document.getElementById('wd-method'); if (wm) wm.addEventListener('change', e => { state.withdrawMethod = e.target.value; render(); });
+      const wa = document.getElementById('wd-amount'); if (wa) wa.addEventListener('input', e => { state.withdrawAmount = e.target.value; render(); });
+      const wac = document.getElementById('wd-account'); if (wac) wac.addEventListener('input', e => { state.withdrawAccount = e.target.value; });
+      const wf = document.getElementById('withdraw-form'); if (wf) wf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('submitWithdrawal', { method: state.withdrawMethod, account_detail: state.withdrawAccount, amount_usd: Number(state.withdrawAmount) }); state.withdrawAmount = ''; state.withdrawAccount = ''; showToast('Withdrawal submitted'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      const sf = document.getElementById('support-form'); if (sf) sf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('sendSupportMessage', { subject: document.getElementById('tk-subject').value, message: document.getElementById('tk-msg').value }); showToast('Sent'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      const sy = document.getElementById('sync-now-btn'); if (sy) sy.addEventListener('click', async () => { try { await apiCall('triggerSync'); showToast('Revenue synced'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      const cf = document.getElementById('admin-config-form'); if (cf) cf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('updateConfig', { default_commission_pct: Number(document.getElementById('cfg-comm').value), managed_proxy_deduction_pct: Number(document.getElementById('cfg-ip').value), min_withdraw_usd: Number(document.getElementById('cfg-min').value), telegram_username: document.getElementById('cfg-tg').value, methods: { bKash: document.getElementById('cfg-bkash').checked, Binance: document.getElementById('cfg-binance').checked, Nagad: document.getElementById('cfg-nagad').checked }, withdraw_fee_enabled: document.getElementById('cfg-fee-on').checked, withdraw_fee_type: document.getElementById('cfg-fee-type').value, withdraw_fee_value: Number(document.getElementById('cfg-fee-val').value) }); showToast('Saved'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      const acf = document.getElementById('admin-creds-form');
+      if (acf) acf.addEventListener('submit', async e => {
+        e.preventDefault();
+        try {
+          const r = await apiCall('updateAdminCredentials', {
+            current_password: document.getElementById('adm-curr-pw').value,
+            new_secret_key: document.getElementById('adm-new-key').value,
+            new_password: document.getElementById('adm-new-pw').value,
+          });
+          if (r.new_secret_key) {
+            state.adminHashKey = r.new_secret_key;
+            window.location.hash = 'ak=' + encodeURIComponent(r.new_secret_key);
+          }
+          acf.reset();
+          showToast(r.message || 'Admin credentials updated');
+        } catch (err) { showToast(err.message, true); }
+      });
+      const dl = document.getElementById('open-direct-link');
+      if (dl) dl.addEventListener('click', () => {
+        const opts = (state.adminData.users || []).map(u => '<option value="' + escHtml(u.user_id) + '">' + escHtml(u.name) + ' (' + escHtml(u.user_id) + ')</option>').join('');
+        openModal('<h3 class="section-title">Assign Custom Link to Partner</h3><form id="dl-f"><div class="field"><label>Select Partner</label><select id="dl-uid" class="select" required>' + opts + '</select></div><div class="field"><label>Link Label</label><input id="dl-lbl" class="input" required value="Campaign Link" /></div><div class="field"><label>Tracking / Placement ID</label><input id="dl-pid" class="input mono" /></div><div class="field"><label>Campaign Link URL (https://...)</label><input id="dl-url" type="url" class="input" required placeholder="https://..." /></div><div class="field"><label>Admin Note (Optional)</label><input id="dl-note" class="input" /></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Assign Link</button></div></form>');
+        document.getElementById('dl-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('assignLink', { user_id: document.getElementById('dl-uid').value, label: document.getElementById('dl-lbl').value, placement_id: document.getElementById('dl-pid').value, assigned_link: document.getElementById('dl-url').value, admin_note: document.getElementById('dl-note').value }); closeModal(); showToast('Link assigned'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      });
+      document.querySelectorAll('.assign-req-btn').forEach(b => b.addEventListener('click', () => {
+        openModal('<h3 class="section-title">Assign Link · ' + escHtml(b.dataset.uid) + '</h3><form id="ar-f"><div class="field"><label>Tracking / Placement ID</label><input id="ar-pid" class="input mono" value="' + escHtml(b.dataset.pid || '') + '" /></div><div class="field"><label>Campaign Link URL (https://...)</label><input id="ar-url" type="url" class="input" required value="' + escHtml(b.dataset.lnk || '') + '" placeholder="https://..." /></div><div class="field"><label>Admin Note (Optional)</label><input id="ar-note" class="input" /></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Save &amp; Deliver</button></div></form>');
+        document.getElementById('ar-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('assignLink', { request_id: b.dataset.rid, user_id: b.dataset.uid, label: b.dataset.lbl, placement_id: document.getElementById('ar-pid').value, assigned_link: document.getElementById('ar-url').value, admin_note: document.getElementById('ar-note').value }); closeModal(); showToast('Link delivered'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      }));
+      document.querySelectorAll('.reject-req-btn').forEach(b => b.addEventListener('click', () => {
+        openModal('<h3 class="section-title">Reject Link Request</h3><form id="rr-f"><div class="field"><label>Reason / Note</label><textarea id="rr-note" class="textarea" required></textarea></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-danger">Reject</button></div></form>');
+        document.getElementById('rr-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('rejectLinkRequest', { request_id: b.dataset.rid, admin_note: document.getElementById('rr-note').value }); closeModal(); showToast('Request rejected'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      }));
+      document.querySelectorAll('.pay-wd-btn').forEach(b => b.addEventListener('click', async () => { try { await apiCall('processWithdrawal', { withdraw_id: b.dataset.wid, status: 'paid' }); showToast('Paid'); await refreshData(); } catch (err) { showToast(err.message, true); } }));
+      document.querySelectorAll('.reject-wd-btn').forEach(b => b.addEventListener('click', () => {
+        openModal('<h3 class="section-title">Reject Withdrawal</h3><form id="rj-f"><div class="field"><label>Reject Note</label><textarea id="rj-n" class="textarea" required></textarea></div><label class="check-row"><input type="checkbox" id="rj-r" checked /> Refund Balance (YES)</label><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-danger">Reject</button></div></form>');
+        document.getElementById('rj-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('processWithdrawal', { withdraw_id: b.dataset.wid, status: 'rejected', reject_note: document.getElementById('rj-n').value, refunded: document.getElementById('rj-r').checked }); closeModal(); showToast('Rejected'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      }));
+      const cu = document.getElementById('open-create-user'); if (cu) cu.addEventListener('click', () => {
+        openModal('<h3 class="section-title">Create Partner</h3><form id="cu-f"><div class="field"><label>User ID</label><input id="cu-id" class="input" required /></div><div class="field"><label>Name</label><input id="cu-nm" class="input" required /></div><div class="field"><label>Password</label><input id="cu-pw" type="password" class="input" required minlength="4" /></div><div class="field"><label>Tracking / Placement ID</label><input id="cu-pid" class="input mono" /></div><div class="field"><label>Campaign Link</label><input id="cu-lnk" class="input" /></div><label class="check-row"><input type="checkbox" id="cu-own" /> Own Proxy ON</label><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Create</button></div></form>');
+        document.getElementById('cu-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('createUser', { user_id: document.getElementById('cu-id').value, name: document.getElementById('cu-nm').value, password: document.getElementById('cu-pw').value, placement_id: document.getElementById('cu-pid').value, short_link: document.getElementById('cu-lnk').value, own_proxy: document.getElementById('cu-own').checked }); closeModal(); showToast('Created'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      });
+      document.querySelectorAll('.edit-user-btn').forEach(b => b.addEventListener('click', () => {
+        const u = state.adminData.users.find(x => x.user_id === b.dataset.uid); if (!u) return;
+        openModal('<h3 class="section-title">Edit ' + escHtml(u.user_id) + '</h3><form id="eu-f"><div class="field"><label>Status</label><select id="eu-st" class="select"><option value="active" ' + (u.account_status === 'active' ? 'selected' : '') + '>Active</option><option value="suspended" ' + (u.account_status === 'suspended' ? 'selected' : '') + '>Suspended</option></select></div><div class="field"><label>Tracking / Placement ID</label><input id="eu-pid" class="input mono" value="' + escHtml(u.placement_id) + '" /></div><div class="field"><label>Campaign Link</label><input id="eu-lnk" class="input" value="' + escHtml(u.short_link) + '" /></div><div class="field"><label>Link Status</label><select id="eu-ls" class="select"><option value="none" ' + (u.link_status === 'none' ? 'selected' : '') + '>None</option><option value="pending" ' + (u.link_status === 'pending' ? 'selected' : '') + '>Pending</option><option value="active" ' + (u.link_status === 'active' ? 'selected' : '') + '>Active</option></select></div><label class="check-row"><input type="checkbox" id="eu-own" ' + (u.own_proxy ? 'checked' : '') + ' /> Own Proxy ON</label><div class="field"><label>Risk Level (1-5)</label><select id="eu-rk" class="select">' + [1,2,3,4,5].map(n => '<option value="' + n + '" ' + (u.risk_level === n ? 'selected' : '') + '>L' + n + '</option>').join('') + '</select></div><div class="field"><label>Risk Notice</label><input id="eu-rn" class="input" value="' + escHtml(u.risk_notice) + '" /></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>');
+        document.getElementById('eu-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('updateUser', { user_id: u.user_id, account_status: document.getElementById('eu-st').value, placement_id: document.getElementById('eu-pid').value, short_link: document.getElementById('eu-lnk').value, link_status: document.getElementById('eu-ls').value, own_proxy: document.getElementById('eu-own').checked, risk_level: Number(document.getElementById('eu-rk').value), risk_notice: document.getElementById('eu-rn').value }); closeModal(); showToast('Updated'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      }));
+      document.querySelectorAll('.reset-pw-btn').forEach(b => b.addEventListener('click', () => {
+        openModal('<h3 class="section-title">Set New Password · ' + escHtml(b.dataset.uid) + '</h3><p class="muted" style="margin-bottom:14px;">Set a new password for this partner. Once saved, they can immediately sign in with the new password.</p><form id="rpw-f"><div class="field"><label>New Password (min 6 characters)</label><input id="rpw-val" type="text" class="input mono" required minlength="6" placeholder="Enter new password" /></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Update Password</button></div></form>');
+        document.getElementById('rpw-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('resetUserPassword', { user_id: b.dataset.uid, new_password: document.getElementById('rpw-val').value, reset_id: b.dataset.rid || '' }); closeModal(); showToast('Partner password updated'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      }));
+      document.querySelectorAll('.dismiss-reset-btn').forEach(b => b.addEventListener('click', async () => {
+        try { await apiCall('dismissPasswordReset', { reset_id: b.dataset.rid }); showToast('Reset request dismissed'); await refreshData(); } catch (err) { showToast(err.message, true); }
+      }));
+      document.querySelectorAll('.reply-ticket-btn').forEach(b => b.addEventListener('click', () => {
+        openModal('<h3 class="section-title">Reply to ' + escHtml(b.dataset.uid) + '</h3><form id="rp-f"><div class="field"><label>Reply</label><textarea id="rp-m" class="textarea" required></textarea></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Send</button></div></form>');
+        document.getElementById('rp-f').addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('replySupport', { ticket_id: b.dataset.tid, user_id: b.dataset.uid, subject: b.dataset.sub, message: document.getElementById('rp-m').value }); closeModal(); showToast('Replied'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      }));
+    }
+    render();
+  </script>
+</body>
+</html>
