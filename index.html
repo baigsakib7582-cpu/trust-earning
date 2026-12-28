@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trust Earning — Partner & Payout Portal</title>
   <meta name="description" content="Trust Earning partner monetization network with real-time campaign analytics, 2-tier referrals, and transparent payouts." />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noai, noimageai" />
+  <meta name="googlebot" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -232,15 +235,26 @@ tr:last-child td { border-bottom: none; }
   <div id="modal-root"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
   <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbyHPg_HAd9iOoRzW0tRpVS6yOF5k_vpPFIzhddQCWl1E5usiHZ5t5hHEHqpxNk0ewoi/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbz1PmP4ghCqMDdwb-RAZwfNZhWy2-f7_qT1TSdmF6l3v24CqA-q07KvD2RG6-TZ7MWF/exec";
 
 const BRAND_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2563EB"/><path d="M9 11h14M16 11v12M11 23h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="9" r="3" fill="#34D399"/></svg>';
 const ADMIN_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#059669"/><path d="M16 6l8 3.5v6.5c0 4.6-3.1 8.5-8 10-4.9-1.5-8-5.4-8-10V9.5L16 6z" stroke="#fff" stroke-width="2.1"/><path d="M12.5 16.2l2.3 2.3 4.8-4.8" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function parseAdminHashKey() {
+  const safeDec = (v) => { try { return decodeURIComponent(v).trim(); } catch (e) { return String(v || '').trim(); } };
   const h = window.location.hash || '';
-  const m = h.match(/ak=([^&]+)/);
-  return m ? decodeURIComponent(m[1]).trim() : '';
+  const m = h.match(/(?:^#|[?&/])ak=([^&#/]+)/i);
+  if (m && m[1]) return safeDec(m[1]);
+  try {
+    const sp = new URLSearchParams(window.location.search || '');
+    const q = (sp.get('ak') || '').trim();
+    if (q) return q;
+  } catch (e) {}
+  return '';
+}
+
+function normalizePid(val) {
+  return String(val == null ? '' : val).trim().replace(/^#+/, '').replace(/\s+/g, '');
 }
 
 function parseRefCode() {
@@ -280,6 +294,9 @@ const state = {
   userData: null,
   adminData: null,
   fetchedPlacements: null, // { account_id, label, placements: [] }
+  statsTestResult: null, // { account_id, label, range, rows: [], message }
+  forgotTab: 'request', // 'request' | 'redeem'
+  forgotPrefillUid: '',
   busy: false,
   error: '',
   notice: '',
@@ -579,12 +596,19 @@ function renderAuthScreen() {
         ${state.error ? '<div class="banner banner-danger">' + esc(state.error) + '</div>' : ''}
         <form id="admin-login-form">
           <div class="field">
-            <label class="label" for="admin-pass-input">Admin Password</label>
+            <label class="label">Layer 1 — Secret URL Key</label>
+            <input class="input mono" readonly value="ak=${esc(state.adminHashKey)}" style="color:#34d399;border-color:rgba(16,185,129,0.4);" />
+          </div>
+          <div class="field">
+            <label class="label" for="admin-pass-input">Layer 2 — Admin Password</label>
             <input class="input" id="admin-pass-input" type="password" required autocomplete="current-password" placeholder="Enter your second-layer password" />
           </div>
-          <button class="btn btn-primary" style="width:100%;padding:12px;" type="submit" ${state.busy ? 'disabled' : ''}>
-            ${state.busy ? 'Verifying...' : 'Unlock Admin Control'}
-          </button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-primary" style="flex:1;padding:12px;" type="submit" ${state.busy ? 'disabled' : ''}>
+              ${state.busy ? 'Verifying...' : 'Unlock Admin Control'}
+            </button>
+            <button class="btn btn-outline" type="button" id="admin-back-home">Back</button>
+          </div>
         </form>
       </div>
     </div>`;
@@ -650,25 +674,63 @@ function renderAuthScreen() {
         <button class="btn btn-emerald" style="width:100%;padding:12px;" type="submit" ${state.busy ? 'disabled' : ''}>
           ${state.busy ? 'Creating Account...' : 'Create Partner Account'}
         </button>
-      </form>` : `
-      <form id="user-forgot-form">
-        <h2 style="font-size:16px;font-weight:700;margin-bottom:6px;">Request Password Reset</h2>
-        <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Enter your Partner User ID. Admin will set a new password for your account.</p>
-        <div class="field">
-          <label class="label" for="forgot-uid">Partner User ID</label>
-          <input class="input" id="forgot-uid" required placeholder="Your User ID" />
+      </form>` : (() => {
+        const tgSupport = String((state.publicConfig && state.publicConfig.telegram_username) || '').replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '');
+        const isRedeem = state.forgotTab === 'redeem';
+        return `
+        <h2 style="font-size:16px;font-weight:800;margin-bottom:4px;">Partner Password Recovery</h2>
+        <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Request a single-use recovery code from Admin via Telegram, then set your new password below.</p>
+        <div class="seg-tabs" style="margin-bottom:14px;">
+          <button type="button" class="seg-btn ${!isRedeem ? 'active' : ''}" id="forgot-tab-request">1. Request Code</button>
+          <button type="button" class="seg-btn ${isRedeem ? 'active' : ''}" id="forgot-tab-redeem">2. Use Recovery Code</button>
         </div>
-        <div class="field">
-          <label class="label" for="forgot-note">Contact Info / Note (Optional)</label>
-          <input class="input" id="forgot-note" placeholder="Telegram username or phone number" />
-        </div>
-        <button class="btn btn-primary" style="width:100%;padding:12px;" type="submit" ${state.busy ? 'disabled' : ''}>
-          ${state.busy ? 'Sending...' : 'Send Reset Request to Admin'}
-        </button>
+        ${tgSupport ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid rgba(56,189,248,0.35);background:rgba(56,189,248,0.08);margin-bottom:14px;">
+          <div style="font-size:12px;color:#e2e8f0;">
+            <strong style="color:#7dd3fc;">Live Telegram Support</strong><br/>
+            <span style="color:var(--muted);">Message Admin to verify & receive your reset code</span>
+          </div>
+          <a href="https://t.me/${esc(tgSupport)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;">Message @${esc(tgSupport)} ↗</a>
+        </div>` : ''}
+        ${!isRedeem ? `
+        <form id="user-forgot-form">
+          <div class="field">
+            <label class="label" for="forgot-uid">Partner User ID</label>
+            <input class="input mono" id="forgot-uid" required value="${esc(state.forgotPrefillUid || '')}" placeholder="Your registered User ID" />
+          </div>
+          <div class="field">
+            <label class="label" for="forgot-note">Your Telegram Username / Contact</label>
+            <input class="input" id="forgot-note" required placeholder="e.g. @your_telegram_id" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;padding:12px;" type="submit" ${state.busy ? 'disabled' : ''}>
+            ${state.busy ? 'Submitting...' : 'Submit Reset Request'}
+          </button>
+        </form>` : `
+        <form id="user-redeem-code-form">
+          <div class="field">
+            <label class="label" for="redeem-uid">Partner User ID</label>
+            <input class="input mono" id="redeem-uid" required value="${esc(state.forgotPrefillUid || '')}" placeholder="Your registered User ID" />
+          </div>
+          <div class="field">
+            <label class="label" for="redeem-code">One-Time Recovery Code (from Admin Telegram)</label>
+            <input class="input mono" id="redeem-code" required placeholder="TE-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:0.08em;" />
+          </div>
+          <div class="field">
+            <label class="label" for="redeem-pass">New Password (min 6 chars)</label>
+            <input class="input" id="redeem-pass" type="password" required minlength="6" placeholder="Create your new password" />
+          </div>
+          <div class="field">
+            <label class="label" for="redeem-pass2">Confirm New Password</label>
+            <input class="input" id="redeem-pass2" type="password" required minlength="6" placeholder="Re-enter your new password" />
+          </div>
+          <button class="btn btn-emerald" style="width:100%;padding:12px;" type="submit" ${state.busy ? 'disabled' : ''}>
+            ${state.busy ? 'Updating Password...' : 'Verify Code & Set New Password'}
+          </button>
+        </form>`}
         <div style="text-align:center;margin-top:14px;">
           <button type="button" id="back-to-login" style="font-size:12.5px;color:var(--muted);font-weight:600;">← Back to Sign In</button>
-        </div>
-      </form>`}
+        </div>`;
+      })()}
     </div>
   </div>`;
 }
@@ -1146,7 +1208,7 @@ function renderAdminShell() {
   }
   const pendingLinks = (d.link_requests || []).filter((r) => r.status === 'pending').length;
   const pendingWd = (d.withdrawals || []).filter((w) => w.status === 'pending').length;
-  const pendingResets = (d.password_resets || []).filter((r) => r.status === 'pending').length;
+  const pendingResets = (d.password_resets || []).filter((r) => r.status === 'pending' || r.status === 'code_issued').length;
   const openTickets = (d.tickets || []).filter((t) => t.status === 'open').length;
 
   const navItems = [
@@ -1233,9 +1295,10 @@ function renderAdminOverview(d) {
     <div class="kpi">
       <div class="kpi-label">Active API Pool</div>
       <div class="kpi-val mono" style="color:#c084fc;">${(d.api_accounts || []).filter((a) => a.status === 'active').length}</div>
-      <div class="kpi-sub">${(d.users || []).length} registered partners</div>
+      <div class="kpi-sub">${(d.users || []).length} partners · ${d.auto_sync_active ? '15m Auto-Sync ON' : 'Sync on Demand'}</div>
     </div>
   </div>
+  ${(d.api_accounts || []).length === 0 && !d.has_legacy_api_token ? '<div class="banner banner-amber"><strong>Action Required:</strong> Connect at least one Publisher API account in the <strong>API Accounts</strong> tab so partner Smartlink impressions and earnings sync automatically.</div>' : ''}
   <div class="card">
     <h2 style="font-size:15px;font-weight:700;margin-bottom:10px;">Quick Actions</h2>
     <div style="display:flex;flex-wrap:wrap;gap:10px;">
@@ -1250,11 +1313,12 @@ function renderAdminOverview(d) {
 function renderAdminApiAccounts(d) {
   const accounts = d.api_accounts || [];
   const fp = state.fetchedPlacements;
+  const st = state.statsTestResult;
   return `
   <div class="grid-2">
     <div class="card">
       <h2 style="font-size:16px;font-weight:700;margin-bottom:6px;">Add Publisher API Account</h2>
-      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Connect 5+ team publisher accounts. Every active account syncs stats automatically and lets you fetch & assign its live smartlinks to any partner.</p>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Connect 5+ team publisher accounts. Every active account syncs stats automatically every 15 minutes and lets you fetch & assign its live Smartlinks to any partner.</p>
       <form id="add-api-form">
         <div class="field">
           <label class="label" for="api-label">Account Label</label>
@@ -1270,7 +1334,7 @@ function renderAdminApiAccounts(d) {
 
     <div class="card">
       <h2 style="font-size:16px;font-weight:700;margin-bottom:6px;">Connected Team API Pool (${accounts.length})</h2>
-      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Click <strong>Fetch Smartlinks</strong> on any account to browse its live placements and 1-click assign to a partner.</p>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Use <strong>Fetch Smartlinks</strong> to assign links, or <strong>Test Live Stats (30d)</strong> to inspect live impressions & revenue pulled straight from the API.</p>
       ${accounts.length === 0 ? '<div class="banner banner-info" style="margin-bottom:0;">No accounts added in the pool yet.' + (d.has_legacy_api_token ? ' Legacy Script Properties token is active.' : '') + '</div>' : `
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${accounts.map((a) => `
@@ -1287,14 +1351,41 @@ function renderAdminApiAccounts(d) {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm fetch-placements-btn" data-aid="${esc(a.account_id)}" ${state.busy ? 'disabled' : ''}>Fetch Smartlinks</button>
+              <button class="btn btn-emerald btn-sm test-stats-btn" data-aid="${esc(a.account_id)}" ${state.busy ? 'disabled' : ''}>Test Live Stats (30d)</button>
               <button class="btn btn-outline btn-sm toggle-api-btn" data-aid="${esc(a.account_id)}" data-next="${a.status === 'active' ? 'paused' : 'active'}">${a.status === 'active' ? 'Pause' : 'Resume'}</button>
               <button class="btn btn-danger btn-sm del-api-btn" data-aid="${esc(a.account_id)}">Delete</button>
             </div>
           </div>`).join('')}
       </div>`}
-      ${d.has_legacy_api_token ? '<div style="margin-top:12px;"><button class="btn btn-outline btn-sm fetch-placements-btn" data-aid="LEGACY">Fetch Smartlinks from Script Property Token</button></div>' : ''}
+      ${d.has_legacy_api_token ? '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm fetch-placements-btn" data-aid="LEGACY">Fetch Smartlinks (Legacy)</button><button class="btn btn-emerald btn-sm test-stats-btn" data-aid="LEGACY">Test Live Stats (Legacy)</button></div>' : ''}
     </div>
   </div>
+
+  ${st ? `
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;">Live API Stats Diagnostic — ${esc(st.label)} (${esc(st.range || '30d')})</h3>
+        <div style="font-size:12px;color:#34d399;">${esc(st.message || '')}</div>
+      </div>
+      <button class="btn btn-outline btn-sm" id="close-stats-test-btn">Close</button>
+    </div>
+    ${(st.rows || []).length === 0 ? '<p style="font-size:13px;color:var(--muted);">No impressions recorded on this API account in the last 30 days yet.</p>' : `
+    <div class="table-wrap"><table>
+      <thead><tr><th>Smartlink / Placement ID</th><th>Date / Range</th><th>Impressions</th><th>Clicks</th><th>Raw (Admin)</th><th>Partner Sees (Option A)</th><th>Assigned Partner</th></tr></thead>
+      <tbody>
+        ${st.rows.map((row) => `<tr>
+          <td class="mono" style="font-weight:700;color:#60a5fa;">#${esc(row.placement_id)}</td>
+          <td class="mono" style="font-size:12px;">${esc(row.date)}</td>
+          <td class="mono">${fmtInt(row.impressions)}</td>
+          <td class="mono">${fmtInt(row.clicks)}</td>
+          <td class="mono" style="color:#94a3b8;">${fmtUsd(row.raw_revenue)}</td>
+          <td class="mono"><strong style="color:#34d399;">${fmtUsd(row.display_revenue)}</strong><div style="font-size:10.5px;color:var(--muted);">${esc(row.option_a_label || '')}${row.display_cpm != null ? ' · CPM ' + fmtUsd(row.display_cpm) : ''}</div></td>
+          <td>${row.assigned_user ? '<span class="badge badge-green mono">@' + esc(row.assigned_user) + '</span>' : '<span class="badge badge-amber">Unassigned</span>'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>`}
+  </div>` : ''}
 
   ${fp ? `
   <div class="card">
@@ -1349,7 +1440,8 @@ function renderAdminPartners(d) {
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm edit-user-btn" data-uid="${esc(u.user_id)}">Edit</button>
               <button class="btn btn-primary btn-sm assign-user-btn" data-uid="${esc(u.user_id)}">Assign Link</button>
-              <button class="btn btn-outline btn-sm reset-pass-btn" data-uid="${esc(u.user_id)}">Reset Pass</button>
+              <button class="btn btn-emerald btn-sm gen-reset-code-btn" data-uid="${esc(u.user_id)}">Gen Reset Code</button>
+              <button class="btn btn-outline btn-sm reset-pass-btn" data-uid="${esc(u.user_id)}">Set Pass</button>
             </div>
           </td>
         </tr>`).join('')}
@@ -1467,22 +1559,32 @@ function renderAdminNotifications(d) {
 
 function renderAdminResets(d) {
   const list = d.password_resets || [];
+  const formatTgLink = (note) => {
+    const clean = String(note || '').trim();
+    const m = clean.match(/@?([a-zA-Z0-9_]{4,32})/);
+    if (!m) return esc(clean || '—');
+    return '<a href="https://t.me/' + esc(m[1]) + '" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;font-weight:600;">' + esc(clean) + ' ↗</a>';
+  };
   return `
   <div class="card">
-    <h2 style="font-size:16px;font-weight:700;margin-bottom:14px;">Partner Password Reset Requests</h2>
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:6px;">Partner Password Reset Requests</h2>
+    <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Click <strong>Generate Code</strong> to issue a single-use random Recovery Code (valid 24h), then send it to the partner on Telegram so they can set their own new password.</p>
     ${list.length === 0 ? '<p style="font-size:13px;color:var(--muted);">No password reset requests.</p>' : `
     <div class="table-wrap"><table>
-      <thead><tr><th>Partner ID</th><th>Contact Note</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+      <thead><tr><th>Partner ID</th><th>Partner Telegram / Contact</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
       <tbody>
         ${list.map((r) => `<tr>
           <td class="mono" style="font-weight:700;">@${esc(r.user_id)}</td>
-          <td style="font-size:12.5px;color:var(--muted);">${esc(r.contact_note || '—')}</td>
-          <td><span class="badge ${r.status === 'completed' ? 'badge-green' : r.status === 'dismissed' ? 'badge-red' : 'badge-amber'}">${esc(r.status)}</span></td>
+          <td style="font-size:12.5px;">${formatTgLink(r.contact_note)}</td>
+          <td><span class="badge ${r.status === 'completed' ? 'badge-green' : r.status === 'dismissed' ? 'badge-red' : r.status === 'code_issued' ? 'badge-blue' : 'badge-amber'}">${esc(r.status === 'code_issued' ? 'code sent' : r.status)}</span></td>
           <td class="mono" style="font-size:12px;">${fmtDate(r.requested_at)}</td>
           <td>
-            ${r.status === 'pending' ? `
-              <button class="btn btn-primary btn-sm reset-pass-btn" data-uid="${esc(r.user_id)}" data-rid="${esc(r.reset_id)}">Set New Password</button>
-              <button class="btn btn-outline btn-sm dismiss-pr-btn" data-rid="${esc(r.reset_id)}">Dismiss</button>
+            ${(r.status === 'pending' || r.status === 'code_issued') ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-emerald btn-sm gen-reset-code-btn" data-uid="${esc(r.user_id)}" data-rid="${esc(r.reset_id)}" data-note="${esc(r.contact_note)}">${r.status === 'code_issued' ? 'Regenerate Code' : 'Generate Code'}</button>
+                <button class="btn btn-outline btn-sm reset-pass-btn" data-uid="${esc(r.user_id)}" data-rid="${esc(r.reset_id)}">Set Pass</button>
+                <button class="btn btn-danger btn-sm dismiss-pr-btn" data-rid="${esc(r.reset_id)}">Dismiss</button>
+              </div>
             ` : '<span style="font-size:12px;color:var(--muted);">Resolved</span>'}
           </td>
         </tr>`).join('')}
@@ -1520,8 +1622,8 @@ function renderAdminSettings(d) {
       <div class="card">
         <h2 style="font-size:16px;font-weight:700;margin-bottom:14px;">Revenue & Withdrawal Rules</h2>
         <div class="grid-2" style="margin-bottom:0;">
-          <div class="field"><label class="label">Default Partner Share (%)</label><input class="input mono" id="cfg-comm" type="number" step="1" value="${c.default_commission_pct || 60}" /></div>
-          <div class="field"><label class="label">Managed Proxy Deduction (%)</label><input class="input mono" id="cfg-ip" type="number" step="1" value="${c.managed_proxy_deduction_pct || 40}" /></div>
+          <div class="field"><label class="label">Default Partner Share (%)</label><input class="input mono" id="cfg-comm" type="number" step="1" min="0" max="100" value="${c.default_commission_pct != null ? c.default_commission_pct : 60}" /></div>
+          <div class="field"><label class="label">Managed Proxy Deduction (%)</label><input class="input mono" id="cfg-ip" type="number" step="1" min="0" max="100" value="${c.managed_proxy_deduction_pct != null ? c.managed_proxy_deduction_pct : 40}" /></div>
           <div class="field"><label class="label">Minimum Withdraw ($)</label><input class="input mono" id="cfg-minwd" type="number" step="0.5" value="${c.min_withdraw_usd || 5}" /></div>
           <div class="field"><label class="label">Processing Days</label><input class="input mono" id="cfg-procdays" type="number" step="1" min="0" value="${c.withdraw_processing_days != null ? c.withdraw_processing_days : 3}" /></div>
           <div class="field"><label class="label">Max Withdrawals / Month (0 = Unlimited)</label><input class="input mono" id="cfg-maxmo" type="number" step="1" min="0" value="${c.max_withdrawals_per_month != null ? c.max_withdrawals_per_month : 2}" /></div>
@@ -1635,7 +1737,7 @@ function openAssignLinkModal(opts) {
       request_id: document.getElementById('ma-rid').value,
       user_id: document.getElementById('ma-uid').value,
       api_account_id: document.getElementById('ma-aid').value,
-      placement_id: document.getElementById('ma-pid').value.trim(),
+      placement_id: normalizePid(document.getElementById('ma-pid').value),
       label: document.getElementById('ma-label').value.trim(),
       assigned_link: document.getElementById('ma-url').value.trim(),
       admin_note: document.getElementById('ma-note').value.trim(),
@@ -1687,7 +1789,7 @@ function openCreateUserModal() {
       password: document.getElementById('cu-pass').value,
       commission_pct: Number(document.getElementById('cu-comm').value || 60),
       api_account_id: document.getElementById('cu-aid').value,
-      placement_id: document.getElementById('cu-pid').value.trim(),
+      placement_id: normalizePid(document.getElementById('cu-pid').value),
       short_link: document.getElementById('cu-url').value.trim(),
       own_proxy: document.getElementById('cu-proxy').checked,
     });
@@ -1746,7 +1848,7 @@ function openEditUserModal(userId) {
       risk_notice: st !== 'suspended' ? noticeVal : u.risk_notice,
       risk_level: Number(document.getElementById('eu-risk').value || 1),
       api_account_id: document.getElementById('eu-aid').value,
-      placement_id: document.getElementById('eu-pid').value.trim(),
+      placement_id: normalizePid(document.getElementById('eu-pid').value),
       short_link: document.getElementById('eu-url').value.trim(),
       commission_pct: Number(document.getElementById('eu-comm').value || 60),
       own_proxy: document.getElementById('eu-proxy').checked,
@@ -1779,6 +1881,32 @@ function openResetPassModal(userId, resetId) {
     if (res.ok) { closeModal(); showToast(res.message || 'Password updated!', 'ok'); loadDashboard(); }
     else showToast(res.error || 'Failed to update password.', 'err');
   };
+}
+
+function openGeneratedCodeModal(res) {
+  const code = res.reset_code || '';
+  const uid = res.user_id || '';
+  const contact = String(res.contact_note || '').trim();
+  const tgMatch = contact.match(/@?([a-zA-Z0-9_]{4,32})/);
+  const shareMsg = 'Trust Earning Password Recovery Code for @' + uid + ': ' + code + ' (Valid 24 hours, single-use. Go to Sign In -> Forgot Password -> Use Recovery Code.)';
+  const tgHref = tgMatch ? ('https://t.me/' + encodeURIComponent(tgMatch[1]) + '?text=' + encodeURIComponent(shareMsg)) : '';
+  openModal(`
+    <div class="modal">
+      <h2 style="font-size:17px;font-weight:800;margin-bottom:8px;">One-Time Recovery Code — @${esc(uid)}</h2>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Send this single-use code to the partner on Telegram. It expires in 24 hours and is stored only as a SHA-256 hash.</p>
+      <div style="padding:16px;border-radius:14px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.08);text-align:center;margin-bottom:14px;">
+        <div style="font-size:11px;color:#6ee7b7;font-weight:700;letter-spacing:0.08em;margin-bottom:6px;">SINGLE-USE RECOVERY CODE</div>
+        <div class="mono" style="font-size:24px;font-weight:800;color:#fff;letter-spacing:0.1em;">${esc(code)}</div>
+      </div>
+      ${contact ? '<div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Partner Contact: <strong style="color:#fff;">' + esc(contact) + '</strong></div>' : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" id="modal-copy-code">Copy Code</button>
+        ${tgHref ? '<a class="btn btn-sky" href="' + tgHref + '" target="_blank" rel="noopener noreferrer">Send on Telegram ↗</a>' : ''}
+        <button type="button" class="btn btn-outline" id="modal-cancel">Done</button>
+      </div>
+    </div>`);
+  document.getElementById('modal-copy-code').onclick = () => copyText(code, 'Recovery code');
+  document.getElementById('modal-cancel').onclick = closeModal;
 }
 
 function openRejectWithdrawalModal(withdrawId) {
@@ -1844,11 +1972,25 @@ function bindEvents() {
   on('hero-cta-login', 'click', () => openAuth('login'));
   on('footer-cta-create', 'click', () => openAuth('register'));
   on('auth-back-home', 'click', () => { state.view = 'home'; state.error = ''; state.notice = ''; render(); });
+  on('admin-back-home', 'click', () => {
+    try {
+      const sp = new URLSearchParams(window.location.search || '');
+      sp.delete('ak');
+      const qs = sp.toString();
+      window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
+    } catch (e) {}
+    state.adminHashKey = '';
+    state.view = state.token && state.role === 'user' ? 'app' : 'home';
+    state.error = '';
+    render();
+  });
 
   // Auth tabs & forms
   on('tab-login', 'click', () => { state.authMode = 'login'; state.error = ''; state.notice = ''; render(); });
   on('tab-register', 'click', () => { state.authMode = 'register'; state.error = ''; state.notice = ''; render(); });
-  on('goto-forgot', 'click', () => { state.authMode = 'forgot'; state.error = ''; state.notice = ''; render(); });
+  on('goto-forgot', 'click', () => { state.authMode = 'forgot'; state.forgotTab = 'request'; state.error = ''; state.notice = ''; render(); });
+  on('forgot-tab-request', 'click', () => { state.forgotTab = 'request'; state.error = ''; state.notice = ''; render(); });
+  on('forgot-tab-redeem', 'click', () => { state.forgotTab = 'redeem'; state.error = ''; state.notice = ''; render(); });
   on('back-to-login', 'click', () => { state.authMode = 'login'; state.error = ''; state.notice = ''; render(); });
 
   on('admin-login-form', 'submit', async (e) => {
@@ -1904,15 +2046,50 @@ function bindEvents() {
 
   on('user-forgot-form', 'submit', async (e) => {
     e.preventDefault();
+    const uidVal = document.getElementById('forgot-uid').value.trim();
+    const noteVal = document.getElementById('forgot-note').value.trim();
+    state.forgotPrefillUid = uidVal;
     state.busy = true; state.error = ''; state.notice = ''; render();
     const res = await apiCall({
       action: 'requestPasswordReset',
-      user_id: document.getElementById('forgot-uid').value.trim(),
-      contact_note: document.getElementById('forgot-note').value.trim(),
+      user_id: uidVal,
+      contact_note: noteVal,
     });
     state.busy = false;
-    if (res.ok) state.notice = res.message || 'Reset request sent to Admin.';
-    else state.error = res.error || 'Failed to submit reset request.';
+    if (res.ok) {
+      if (res.telegram_username) state.publicConfig.telegram_username = res.telegram_username;
+      state.notice = res.message || 'Reset request sent! Switch to "2. Use Recovery Code" once Admin sends your code on Telegram.';
+      state.forgotTab = 'redeem';
+    } else state.error = res.error || 'Failed to submit reset request.';
+    render();
+  });
+
+  on('user-redeem-code-form', 'submit', async (e) => {
+    e.preventDefault();
+    const uidVal = document.getElementById('redeem-uid').value.trim();
+    const codeVal = document.getElementById('redeem-code').value.trim();
+    const pass1 = document.getElementById('redeem-pass').value;
+    const pass2 = document.getElementById('redeem-pass2').value;
+    if (pass1 !== pass2) {
+      state.error = 'Passwords do not match. Please re-enter.';
+      render();
+      return;
+    }
+    state.forgotPrefillUid = uidVal;
+    state.busy = true; state.error = ''; state.notice = ''; render();
+    const res = await apiCall({
+      action: 'completePasswordResetWithCode',
+      user_id: uidVal,
+      reset_code: codeVal,
+      new_password: pass1,
+    });
+    state.busy = false;
+    if (res.ok) {
+      state.authMode = 'login';
+      state.notice = res.message || 'Password updated! Sign in with your new password.';
+    } else {
+      state.error = res.error || 'Invalid or expired recovery code.';
+    }
     render();
   });
 
@@ -2033,6 +2210,22 @@ function bindEvents() {
     });
   });
   on('close-placements-btn', 'click', () => { state.fetchedPlacements = null; render(); });
+  on('close-stats-test-btn', 'click', () => { state.statsTestResult = null; render(); });
+
+  document.querySelectorAll('.test-stats-btn').forEach((b) => {
+    b.addEventListener('click', async () => {
+      state.busy = true; render();
+      const res = await apiCall({ action: 'testApiAccountStats', token: state.token, account_id: b.getAttribute('data-aid') });
+      state.busy = false;
+      if (res.ok) {
+        state.statsTestResult = res;
+        showToast(res.message || 'Live stats loaded!', 'ok');
+      } else {
+        showToast(res.error || 'Failed to test live stats.', 'err');
+      }
+      render();
+    });
+  });
 
   document.querySelectorAll('.quick-assign-pl-btn').forEach((b) => {
     b.addEventListener('click', () => openAssignLinkModal({
@@ -2063,6 +2256,27 @@ function bindEvents() {
   document.querySelectorAll('.edit-user-btn').forEach((b) => b.addEventListener('click', () => openEditUserModal(b.getAttribute('data-uid'))));
   document.querySelectorAll('.assign-user-btn').forEach((b) => b.addEventListener('click', () => openAssignLinkModal({ userId: b.getAttribute('data-uid') })));
   document.querySelectorAll('.reset-pass-btn').forEach((b) => b.addEventListener('click', () => openResetPassModal(b.getAttribute('data-uid'), b.getAttribute('data-rid'))));
+  document.querySelectorAll('.gen-reset-code-btn').forEach((b) => {
+    b.addEventListener('click', async () => {
+      state.busy = true; render();
+      const res = await apiCall({
+        action: 'generateResetCode',
+        token: state.token,
+        user_id: b.getAttribute('data-uid'),
+        reset_id: b.getAttribute('data-rid') || '',
+        contact_note: b.getAttribute('data-note') || '',
+      });
+      state.busy = false;
+      if (res.ok) {
+        openGeneratedCodeModal(res);
+        showToast('Recovery code generated!', 'ok');
+        loadDashboard();
+      } else {
+        showToast(res.error || 'Failed to generate recovery code.', 'err');
+        render();
+      }
+    });
+  });
 
   document.querySelectorAll('.approve-lr-btn').forEach((b) => {
     b.addEventListener('click', () => openAssignLinkModal({
@@ -2166,22 +2380,33 @@ function bindEvents() {
 function render() {
   const app = document.getElementById('app');
   if (!app) return;
+  const forceAdminGate = Boolean(state.adminHashKey) && state.role !== 'admin';
   if (state.token && state.role === 'admin') app.innerHTML = renderAdminShell();
+  else if (forceAdminGate) app.innerHTML = renderAuthScreen();
   else if (state.token && state.role === 'user') app.innerHTML = renderPartnerShell();
   else if (state.view === 'home' && !state.adminHashKey) app.innerHTML = renderHomePage();
   else app.innerHTML = renderAuthScreen();
   bindEvents();
 }
 
-window.addEventListener('hashchange', () => {
+function syncAdminKeyFromUrl() {
   state.adminHashKey = parseAdminHashKey();
-  if (state.adminHashKey && !state.token) state.view = 'auth';
+  if (state.adminHashKey && state.role !== 'admin') {
+    state.view = 'auth';
+    state.error = '';
+  }
   render();
-});
+}
+
+window.addEventListener('hashchange', syncAdminKeyFromUrl);
+window.addEventListener('popstate', syncAdminKeyFromUrl);
 
 loadSavedSession();
+if (state.adminHashKey && state.role !== 'admin') {
+  state.view = 'auth';
+}
 render();
-if (state.token) loadDashboard();
+if (state.token && !(state.adminHashKey && state.role !== 'admin')) loadDashboard();
 else loadPublicConfig();
 
   </script>
