@@ -136,7 +136,7 @@
   <div id="modal-root"></div>
   <div id="toast-root"></div>
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbz-6zN1xwTjJrjC_y9Ww37VV1leEbf3PYRdDCc481_5vi8GE0JuBD4aQQgOwKg1fysc/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyh8m6Ai7IODxQcswGjwyNZg3rXfzR7Tz4Gx7LLlJOW13LRkcxCHCUDa0GlfkOQW7f_/exec";
 
     const BRAND_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0F172A" stroke="rgba(56,189,248,0.45)"/><path d="M9 21L14.5 11L18.5 17.5L23 11" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="11" r="2.2" fill="#10B981"/></svg>';
     const ADMIN_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0F172A" stroke="rgba(16,185,129,0.45)"/><path d="M16 7L24 11V17C24 21.5 20.5 24.5 16 26C11.5 24.5 8 21.5 8 17V11L16 7Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"/><path d="M12.5 16.5L15 19L19.8 13.8" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -224,7 +224,16 @@
           body: JSON.stringify(Object.assign({ action, token: state.token }, payload)),
         });
       } catch (netErr) {
-        throw new Error('Cannot reach Apps Script API (404 Page Not Found or Access not set to Anyone). Open your /exec URL directly in a browser tab — it must show {"ok":true,"service":"Trust Earning API"}. If it shows "Page not found", create a New Deployment in Apps Script (Execute as: Me, Who has access: Anyone) and update API_URL in index.html.');
+        const tail = API_URL.slice(-18);
+        let hint = 'Apps Script URL (' + tail + ') is unreachable (404/deleted, Access not set to "Anyone", or an AdBlocker/VPN is blocking script.google.com).';
+        try {
+          const pingRes = await fetch(API_URL, { method: 'GET', redirect: 'follow', credentials: 'omit' });
+          const pingTxt = await pingRes.text();
+          if (pingTxt && pingTxt.indexOf('Trust Earning API') >= 0) {
+            hint = 'GET reached API (' + tail + '), but POST failed. In Apps Script click Deploy -> Manage deployments -> Edit -> Version: New version -> Who has access: Anyone -> Deploy.';
+          }
+        } catch (e2) {}
+        throw new Error(hint);
       }
       const rawText = await res.text();
       let data;
@@ -530,7 +539,7 @@
       const wac = document.getElementById('wd-account'); if (wac) wac.addEventListener('input', e => { state.withdrawAccount = e.target.value; });
       const wf = document.getElementById('withdraw-form'); if (wf) wf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('submitWithdrawal', { method: state.withdrawMethod, account_detail: state.withdrawAccount, amount_usd: Number(state.withdrawAmount) }); state.withdrawAmount = ''; state.withdrawAccount = ''; showToast('Withdrawal submitted'); await refreshData(); } catch (err) { showToast(err.message, true); } });
       const sf = document.getElementById('support-form'); if (sf) sf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('sendSupportMessage', { subject: document.getElementById('tk-subject').value, message: document.getElementById('tk-msg').value }); showToast('Sent'); await refreshData(); } catch (err) { showToast(err.message, true); } });
-      const sy = document.getElementById('sync-now-btn'); if (sy) sy.addEventListener('click', async () => { try { await apiCall('triggerSync'); showToast('Revenue synced'); await refreshData(); } catch (err) { showToast(err.message, true); } });
+      const sy = document.getElementById('sync-now-btn'); if (sy) sy.addEventListener('click', async () => { try { const r = await apiCall('triggerSync'); showToast(r.message || 'Revenue synced'); await refreshData(); } catch (err) { showToast(err.message, true); } });
       const cf = document.getElementById('admin-config-form'); if (cf) cf.addEventListener('submit', async e => { e.preventDefault(); try { await apiCall('updateConfig', { default_commission_pct: Number(document.getElementById('cfg-comm').value), managed_proxy_deduction_pct: Number(document.getElementById('cfg-ip').value), min_withdraw_usd: Number(document.getElementById('cfg-min').value), telegram_username: document.getElementById('cfg-tg').value, methods: { bKash: document.getElementById('cfg-bkash').checked, Binance: document.getElementById('cfg-binance').checked, Nagad: document.getElementById('cfg-nagad').checked }, withdraw_fee_enabled: document.getElementById('cfg-fee-on').checked, withdraw_fee_type: document.getElementById('cfg-fee-type').value, withdraw_fee_value: Number(document.getElementById('cfg-fee-val').value) }); showToast('Saved'); await refreshData(); } catch (err) { showToast(err.message, true); } });
       const acf = document.getElementById('admin-creds-form');
       if (acf) acf.addEventListener('submit', async e => {
